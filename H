@@ -1,0 +1,277 @@
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Stats = game:GetService("Stats")
+local LocalPlayer = Players.LocalPlayer
+
+-- Clean up old UI
+if CoreGui:FindFirstChild("ZyphrotSystem") then
+    CoreGui:FindFirstChild("ZyphrotSystem"):Destroy()
+end
+if CoreGui:FindFirstChild("ZyphrotTpDownUI") then
+    CoreGui:FindFirstChild("ZyphrotTpDownUI"):Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ZyphrotSystem"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = CoreGui:FindFirstChild("RobloxGui") or CoreGui
+
+-- [[ THEME HELPERS ]]
+local function ApplyStyle(frame)
+    local UICorner = Instance.new("UICorner", frame)
+    UICorner.CornerRadius = UDim.new(0, 10)
+    
+    local WhiteStroke = Instance.new("UIStroke", frame)
+    WhiteStroke.Thickness = 3
+    WhiteStroke.Color = Color3.fromRGB(255, 255, 255)
+    WhiteStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    
+    local BlueStroke = Instance.new("UIStroke", frame)
+    BlueStroke.Thickness = 1.5
+    BlueStroke.Color = Color3.fromRGB(0, 120, 255)
+    BlueStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+end
+
+local function ApplyTextStroke(label)
+    local ts = Instance.new("UIStroke", label)
+    ts.Thickness = 1
+    ts.Color = Color3.new(0,0,0)
+end
+
+-- [[ 1. STATS BAR ]]
+local StatsBar = Instance.new("Frame")
+StatsBar.Size = UDim2.new(0, 320, 0, 35)
+StatsBar.Position = UDim2.new(0.5, -160, 0.05, 0)
+StatsBar.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+StatsBar.Parent = ScreenGui
+ApplyStyle(StatsBar)
+
+local StatsText = Instance.new("TextLabel")
+StatsText.Size = UDim2.new(1, -20, 1, 0)
+StatsText.Position = UDim2.new(0, 10, 0, 0)
+StatsText.BackgroundTransparency = 1
+StatsText.Font = Enum.Font.LuckiestGuy
+StatsText.TextColor3 = Color3.fromRGB(0, 120, 255)
+StatsText.TextSize = 16
+StatsText.TextXAlignment = Enum.TextXAlignment.Left
+StatsText.Parent = StatsBar
+ApplyTextStroke(StatsText)
+
+RunService.RenderStepped:Connect(function()
+    local ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+    StatsText.Text = "Zyphrot Panel  |  FPS 60  |  PING " .. ping .. "ms"
+end)
+
+-- [[ 2. MAIN PANELS ]]
+local Frame1 = Instance.new("Frame") -- Lagger
+Frame1.Size = UDim2.new(0, 160, 0, 270)
+Frame1.Position = UDim2.new(0.5, -170, 0.3, 0)
+Frame1.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+Frame1.Active = true; Frame1.Draggable = true
+Frame1.Parent = ScreenGui
+ApplyStyle(Frame1)
+
+local Frame2 = Instance.new("Frame") -- Hub
+Frame2.Size = UDim2.new(0, 160, 0, 270)
+Frame2.Position = UDim2.new(0.5, 10, 0.3, 0)
+Frame2.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+Frame2.Active = true; Frame2.Draggable = true
+Frame2.Parent = ScreenGui
+ApplyStyle(Frame2)
+
+local function CreateHeader(parent, title)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 40)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = title
+    lbl.TextColor3 = Color3.fromRGB(0, 120, 255)
+    lbl.TextSize = 15
+    lbl.Font = Enum.Font.LuckiestGuy
+    lbl.Parent = parent
+    ApplyTextStroke(lbl)
+end
+CreateHeader(Frame1, "ZYPHROT LAGGER")
+CreateHeader(Frame2, "ZYPHROT HUB")
+
+local function CreateButton(parent, text, pos)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.85, 0, 0, 28)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.LuckiestGuy
+    btn.TextSize = 13
+    btn.Parent = parent
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local bs = Instance.new("UIStroke", btn)
+    bs.Color = Color3.fromRGB(0, 120, 255)
+    ApplyTextStroke(btn)
+    return btn
+end
+
+-- [[ 3. TP DOWN EXTERNAL BUTTON SETUP ]]
+local TpGui = Instance.new("ScreenGui")
+TpGui.Name = "ZyphrotTpDownUI"
+TpGui.Parent = CoreGui
+TpGui.Enabled = false -- Starts hidden
+
+local TpBtn = Instance.new("TextButton")
+TpBtn.Size = UDim2.new(0, 120, 0, 40)
+TpBtn.Position = UDim2.new(0.5, -60, 0.8, 0)
+TpBtn.Text = "TP DOWN"
+TpBtn.Font = Enum.Font.LuckiestGuy
+TpBtn.TextSize = 14
+TpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TpBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+TpBtn.Parent = TpGui
+
+local TpGradient = Instance.new("UIGradient")
+TpGradient.Rotation = 90
+TpGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 120, 255)),
+    ColorSequenceKeypoint.new(0.499, Color3.fromRGB(0, 120, 255)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+})
+TpGradient.Parent = TpBtn
+
+local TpCorner = Instance.new("UICorner", TpBtn)
+TpCorner.CornerRadius = UDim.new(0, 6)
+local TpStroke = Instance.new("UIStroke", TpBtn)
+TpStroke.Thickness = 2; TpStroke.Color = Color3.fromRGB(0, 120, 255)
+ApplyTextStroke(TpBtn)
+
+-- External Button Dragging
+local dragging, dragInput, dragStart, startPos
+TpBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true; dragStart = input.Position; startPos = TpBtn.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        TpBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+TpBtn.MouseButton1Click:Connect(function()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if root then root.CFrame = CFrame.new(root.Position.X, -6.84, root.Position.Z) end
+end)
+
+-- [[ 4. BUTTONS IN MAIN PANEL ]]
+local Config = {FOV=false, Galaxy=false, InfiniteJump=false, PlayerESP=false, AntiLag=false, LockMode=false}
+
+local BtnFOV = CreateButton(Frame1, "FOV: OFF", UDim2.new(0.075, 0, 0.17, 0))
+local BtnGalaxy = CreateButton(Frame1, "GALAXY: OFF", UDim2.new(0.075, 0, 0.30, 0))
+local BtnInfJump = CreateButton(Frame1, "INF JUMP: OFF", UDim2.new(0.075, 0, 0.43, 0))
+local BtnESP = CreateButton(Frame1, "PLAYER ESP: OFF", UDim2.new(0.075, 0, 0.56, 0))
+local BtnAntiLag = CreateButton(Frame1, "ANTI LAG: OFF", UDim2.new(0.075, 0, 0.69, 0))
+local BtnSave = CreateButton(Frame1, "SAVE CONFIG", UDim2.new(0.075, 0, 0.86, 0))
+
+local BtnLock = CreateButton(Frame2, "LOCK MODE: OFF", UDim2.new(0.075, 0, 0.17, 0))
+local BtnLeave = CreateButton(Frame2, "LEAVE GAME", UDim2.new(0.075, 0, 0.30, 0))
+local BtnTpDownToggle = CreateButton(Frame2, "TP DOWN: OFF", UDim2.new(0.075, 0, 0.43, 0)) -- NEW TOGGLE
+local BtnLaggerPaid = CreateButton(Frame2, "LAGGER PAID", UDim2.new(0.075, 0, 0.56, 0))
+local BtnDiscord = CreateButton(Frame2, "COPY DISCORD", UDim2.new(0.075, 0, 0.86, 0))
+
+-- [[ 5. LOGIC HANDLERS ]]
+
+BtnTpDownToggle.MouseButton1Click:Connect(function()
+    TpGui.Enabled = not TpGui.Enabled
+    BtnTpDownToggle.Text = "TP DOWN: " .. (TpGui.Enabled and "ON" or "OFF")
+end)
+
+BtnLaggerPaid.MouseButton1Click:Connect(function()
+    loadstring(game:HttpGet("https://api.luarmor.net/files/v4/loaders/223c2c219f3caa6e6700ae93511b94ab.lua"))()
+end)
+
+BtnLeave.MouseButton1Click:Connect(function() LocalPlayer:Kick("User left via Zyphrot.") end)
+
+BtnFOV.MouseButton1Click:Connect(function()
+    Config.FOV = not Config.FOV
+    workspace.CurrentCamera.FieldOfView = Config.FOV and 100 or 70
+    BtnFOV.Text = "FOV: " .. (Config.FOV and "ON" or "OFF")
+end)
+
+BtnGalaxy.MouseButton1Click:Connect(function()
+    Config.Galaxy = not Config.Galaxy
+    BtnGalaxy.Text = "GALAXY: " .. (Config.Galaxy and "ON" or "OFF")
+    if Config.Galaxy then
+        local Sky = Lighting:FindFirstChild("GalaxySky") or Instance.new("Sky", Lighting)
+        Sky.Name = "GalaxySky"; Sky.SkyboxUp = "rbxassetid://159454291"; Sky.SkyboxRt = "rbxassetid://159454289"
+        Sky.SkyboxLf = "rbxassetid://159454286"; Sky.SkyboxFt = "rbxassetid://159454293"
+        Sky.SkyboxDn = "rbxassetid://159454296"; Sky.SkyboxBk = "rbxassetid://159454299"
+        Lighting.ClockTime = 0
+    else
+        if Lighting:FindFirstChild("GalaxySky") then Lighting.GalaxySky:Destroy() end
+        Lighting.ClockTime = 12
+    end
+end)
+
+BtnInfJump.MouseButton1Click:Connect(function()
+    Config.InfiniteJump = not Config.InfiniteJump
+    BtnInfJump.Text = "INF JUMP: " .. (Config.InfiniteJump and "ON" or "OFF")
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if Config.InfiniteJump then
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if root and hum then root.Velocity = Vector3.new(root.Velocity.X, hum.JumpPower, root.Velocity.Z) end
+    end
+end)
+
+BtnESP.MouseButton1Click:Connect(function()
+    Config.PlayerESP = not Config.PlayerESP
+    BtnESP.Text = "PLAYER ESP: " .. (Config.PlayerESP and "ON" or "OFF")
+end)
+
+RunService.Heartbeat:Connect(function()
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local highlight = p.Character:FindFirstChild("ZyphrotESP")
+            if Config.PlayerESP then
+                if not highlight then
+                    highlight = Instance.new("Highlight"); highlight.Name = "ZyphrotESP"
+                    highlight.Parent = p.Character; highlight.FillColor = Color3.fromRGB(0, 100, 255)
+                    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                end
+            elseif highlight then highlight:Destroy() end
+        end
+    end
+end)
+
+BtnAntiLag.MouseButton1Click:Connect(function()
+    Config.AntiLag = not Config.AntiLag
+    BtnAntiLag.Text = "ANTI LAG: " .. (Config.AntiLag and "ON" or "OFF")
+    if Config.AntiLag then
+        for _, v in pairs(game:GetDescendants()) do
+            if v:IsA("BasePart") then v.Material = Enum.Material.SmoothPlastic end
+            if v:IsA("Decal") then v.Transparency = 1 end
+        end
+    end
+end)
+
+BtnLock.MouseButton1Click:Connect(function()
+    Config.LockMode = not Config.LockMode
+    BtnLock.Text = "LOCK MODE: " .. (Config.LockMode and "ON" or "OFF")
+    Frame1.Draggable = not Config.LockMode; Frame2.Draggable = not Config.LockMode
+end)
+
+BtnDiscord.MouseButton1Click:Connect(function()
+    if setclipboard then setclipboard("https://discord.gg/4n29wQzEpE") end
+end)
+
+BtnSave.MouseButton1Click:Connect(function()
+    pcall(function() writefile("ZyphrotConfig.json", HttpService:JSONEncode(Config)) end)
+end)
+
+print("✅ Zyphrot System Fully Loaded & Fixed!")
